@@ -1,0 +1,23 @@
+# Core
+neo4j
+networkx
+python-dotenv
+pydantic
+
+# Document loading
+pdfminer.six
+
+# Local LLM (OpenAI-compatible via Ollama)
+openai
+
+# Optional embeddings / matching
+sentence-transformers
+rapidfuzz
+
+# MITRE
+stix2
+mitreattack-python
+
+# Utilities
+requests
+tqdm

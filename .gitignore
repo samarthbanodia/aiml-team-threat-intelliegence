@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+.env.local
+data/reports/*
+!data/reports/.gitkeep
+data/output/
+*.pt
+*.npy
+.DS_Store

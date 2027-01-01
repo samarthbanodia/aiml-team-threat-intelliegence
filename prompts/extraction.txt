@@ -1,0 +1,14 @@
+You are a cybersecurity threat intelligence analyst.
+
+Extract entities and relationships from the following threat report chunk.
+
+Entity types allowed: ThreatActor, Malware, Tool, Technique, Vulnerability, Campaign, IOC, Organization, Report.
+
+Return strict JSON:
+{
+  "entities": [{"type": "...", "name": "...", "aliases": [], "description": "..."}],
+  "relationships": [{"source": "...", "target": "...", "type": "USES|EXPLOITS|ATTRIBUTED_TO|MAPS_TO|OBSERVED_IN|TARGETS", "evidence": "..."}]
+}
+
+Text:
+{text}
