@@ -55,7 +55,7 @@ threatgraph build-graph
 threatgraph query "What malware is linked to Stately Taurus?"
 ```
 
-Start with a few reports. Extraction reads one chunk at a time: EXTRACT_TIME. All 126 reports have 3,120 chunks. You can stop `extract` at any time and run it again, because finished chunks are skipped.
+Start with a few reports. Extraction reads one chunk at a time: on a 4-core machine without a GPU, `qwen3.5:4b` took about 90 seconds for each, so 20 minutes for one report. A GPU or a recent Mac should be much faster, but we have not measured one yet. All 126 reports have 3,120 chunks. You can stop `extract` at any time and run it again, because finished chunks are skipped.
 
 Questions about MITRE ATT&CK work without any extraction. Questions about a report that was not extracted yet still work through text search.
 

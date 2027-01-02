@@ -91,3 +91,17 @@ def test_a_name_from_the_title_is_allowed_but_marked():
     assert relation["implied"] is True
     assert [e["name"] for e in entities] == ["FogDoor", "screenshot capture"]
     assert dropped == {"name not in text": 1, "pair not allowed": 1}
+
+
+def test_a_reversed_attribution_is_turned_round():
+    extraction = Extraction.model_validate(
+        {
+            "entities": [{"type": "ThreatActor", "name": "A1"}, {"type": "Malware", "name": "B2"}],
+            "behaviours": [],
+            "relationships": [
+                {"source": "A1", "target": "B2", "type": "ATTRIBUTED_TO", "evidence": "B2 is by A1"}
+            ],
+        }
+    )
+    _, [relation], _ = verify(extraction, {"text": "B2 is by A1.", "start": 0})
+    assert (relation["source"], relation["target"]) == (["Malware", "B2"], ["ThreatActor", "A1"])

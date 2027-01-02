@@ -43,6 +43,7 @@ def test_attack_and_report_facts_are_joined(retriever):
     # APT29 comes from ATT&CK. APT28 comes from the report, under another name.
     assert "threat actors that use it: 2 (1 seen in our reports). APT28 (G0007); APT29" in text
     assert "sent emails with a malicious attachment to ministries" in text
+    assert "a model matched this to ATT&CK" in text
 
 
 def test_things_in_common_are_counted(retriever):

@@ -7,7 +7,13 @@ from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen.canvas import Canvas
 
 from threatgraph.ingestion import reports
-from threatgraph.ingestion.documents import ParsedReport, locate_quote, parse_file, split_chunks
+from threatgraph.ingestion.documents import (
+    ParsedReport,
+    locate_quote,
+    parse_file,
+    plain_text,
+    split_chunks,
+)
 
 BODY = [
     "The group sent emails with malicious documents attached.",
@@ -115,6 +121,9 @@ def test_quotes_are_found_across_line_breaks_but_not_when_reworded():
     assert text[start:end] == "used\n  \u201cSOURFACE\u201d on"
     assert locate_quote("They deployed SOURFACE", text) is None
     assert locate_quote("  ", text) is None
+    marked = "It is **Bold\\_RAT**, a loader."
+    start, end = locate_quote("it is Bold_RAT, a", marked)
+    assert plain_text(marked[start:end]) == "It is Bold_RAT, a"
 
 
 def test_ingest_reads_a_folder_once_and_reports_bad_files(tmp_path):

@@ -71,6 +71,10 @@ The confidence is a fixed score for each method. It is not a measured probabilit
 
 The draft also had embedding similarity (0.85 or more). It is left out for names, because made-up names such as Zebrocy have no meaning that an embedding could compare. Embeddings can help to find technique candidates instead: `threatgraph build-graph --embeddings`.
 
+Techniques work differently. An ATT&CK ID or exact name in the text is used directly. Otherwise, search picks 12 candidates from ATT&CK's descriptions and its example sentences, and the LLM chooses one or none. For 600 example sentences from software and groups that were held back, the right technique was among the 12 candidates 91% of the time (71% with descriptions alone).
+
+The LLM's choice is the weak part. On one report with `qwen3.5:4b`, a quick look at the 70 choices found many good ones, but also clear mistakes, and it almost never said "none". Answers mark these matches, and a larger model should do better.
+
 ## Open questions
 
 - Who reviews the links marked `needs_review`, and how do we record the decision?

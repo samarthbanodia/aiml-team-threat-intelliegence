@@ -7,6 +7,7 @@ invent a technique ID.
 import logging
 import math
 import re
+from collections import Counter
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -35,6 +36,7 @@ class TechniqueMapper:
         self.template = prompts.load("technique_mapping")
         self.replaced_by = replacements(mitre)
         names = {n["id"]: n["name"] for n in mitre["nodes"]}
+        owners = {n["id"]: [n["name"], *n["aliases"]] for n in mitre["nodes"]}
         self.techniques = {
             n["id"]: {
                 "name": n.get("full_name") or n["name"],
@@ -53,6 +55,14 @@ class TechniqueMapper:
             for i, t in self.techniques.items()
         }
         self.index = Index(texts)
+        # ATT&CK also has thousands of sentences from real reports, each with its technique. They
+        # are closer to how reports are written than the descriptions are.
+        self.examples = {
+            f"{number}|{e['target_id']}": _without(e["evidence"], owners[e["source_id"]])
+            for number, e in enumerate(mitre["edges"])
+            if e["type"] == "USES" and e["target_id"] in self.techniques and e.get("evidence")
+        }
+        self.example_index = Index(self.examples)
         self.vectors = self._technique_vectors() if llm and embeddings else None
 
     def _technique_vectors(self) -> dict[str, list[float]]:
@@ -66,13 +76,19 @@ class TechniqueMapper:
         return vectors
 
     def candidates(self, behaviour: str, evidence: str) -> list[str]:
-        scores = self.index.scores(behaviour)
-        for technique_id, score in self.index.scores(evidence).items():
-            scores[technique_id] += score / 2
+        query = f"{behaviour} {evidence}"
+        similar: Counter = Counter()
+        for key, score in self.example_index.scores(query).most_common(40):
+            similar[key.split("|")[1]] += score
+        scores: Counter = Counter()
+        for part in (self.index.scores(query), similar):
+            best = max(part.values(), default=1)
+            for technique_id, score in part.items():
+                scores[technique_id] += score / best
         ranked = [i for i, _ in scores.most_common(CANDIDATES)]
         if self.vectors:
-            [query] = self.llm.embed([f"{behaviour}. {evidence}"])
-            near = sorted(self.vectors, key=lambda i: -_cosine(query, self.vectors[i]))
+            [vector] = self.llm.embed([query])
+            near = sorted(self.vectors, key=lambda i: -_cosine(vector, self.vectors[i]))
             half = CANDIDATES // 2
             ranked = list(dict.fromkeys(ranked[:half] + near[:half] + ranked[half:]))[:CANDIDATES]
         return ranked
@@ -126,6 +142,12 @@ class TechniqueMapper:
     def save(self) -> None:
         if self.cache:
             write_json(self.cache_path, self.cache)
+
+
+def _without(text: str, names: list[str]) -> str:
+    for name in names:
+        text = text.replace(name, "")
+    return text
 
 
 def _cosine(a: list[float], b: list[float]) -> float:

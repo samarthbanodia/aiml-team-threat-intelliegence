@@ -12,7 +12,7 @@ from tqdm import tqdm
 
 from .. import prompts
 from ..files import name_key
-from ..ingestion.documents import locate_quote
+from ..ingestion.documents import locate_quote, plain_text
 from ..llm import LLM, LLMError
 from ..schema import EXTRACTABLE, Behaviour, Extraction, NodeType, Relationship, RelationType
 
@@ -75,12 +75,15 @@ def verify(
 
     def add(source: str, kind: str, targets: list[dict], claim: Behaviour | Relationship) -> None:
         span = locate_quote(claim.evidence, text)
-        if not span or len(claim.evidence.split()) < 3:
+        if not span or len(claim.evidence.split()) < 2:
             dropped["evidence not in text"] += 1
             log.debug("Not in the text: %s", claim.evidence)
             return
         may_be_source, may_be_target = EXTRACTABLE[RelationType(kind)]
-        for start in lookup.get(name_key(source), []):
+        starts = lookup.get(name_key(source), [])
+        if kind == "ATTRIBUTED_TO" and any(s["type"] == "ThreatActor" for s in starts):
+            starts, targets = targets, starts  # often given the wrong way round
+        for start in starts:
             for end in targets:
                 fits = start["type"] in may_be_source and end["type"] in may_be_target
                 if fits and start is not end:
@@ -90,7 +93,7 @@ def verify(
                             "source": list(ends[0]),
                             "target": list(ends[1]),
                             "type": kind,
-                            "evidence": " ".join(text[slice(*span)].split()),
+                            "evidence": plain_text(text[slice(*span)]),
                             "start": chunk["start"] + span[0],
                             "background": claim.background,
                             "implied": any(e in implied for e in ends),

@@ -367,6 +367,9 @@ class Retriever:
         report = graph.nodes[f"report:{props['report_id']}"]
         if props["background"]:
             text += " (background, not the main subject of the report)"
+        mapped = (p for _, _, p in graph.out_edges(target, data=True) if p["type"] == "MAPS_TO")
+        if any(p["method"] == "llm" for p in mapped):
+            text += " (a model matched this to ATT&CK, so check it)"
         if props["implied"]:
             text += " (the name comes from the report's title, not from this sentence)"
         text += f" Report: {report['name']}"

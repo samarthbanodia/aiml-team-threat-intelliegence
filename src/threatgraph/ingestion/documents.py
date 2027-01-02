@@ -105,15 +105,24 @@ def _parse_pdf(path: Path) -> ParsedReport:
 def locate_quote(quote: str, text: str) -> tuple[int, int] | None:
     """Find where a quote sits in a text, or None if it is not there.
 
-    Differences in spacing and quotation marks are ignored. Any other difference means that the
-    words were changed, and the quote cannot be used as evidence.
+    Differences in spacing, quotation marks, capitals and Markdown signs are ignored. Any other
+    difference means that the words were changed, and the quote cannot be used as evidence.
     """
     plain = str.maketrans("\u2018\u2019\u201c\u201d", "''\"\"")
-    words = quote.translate(plain).split()
+    words = re.sub(r"[*`\\]", "", quote.translate(plain)).split()
     if not words:
         return None
-    match = re.search(r"\s+".join(map(re.escape, words)), text.translate(plain))
-    return match.span() if match else None
+    # Search without the Markdown signs, then go back to positions in the real text.
+    places = [i for i, c in enumerate(text) if c not in "*`\\"]
+    bare = "".join(text[i] for i in places).translate(plain)
+    match = re.search(r"\s+".join(map(re.escape, words)), bare, re.IGNORECASE)
+    return (places[match.start()], places[match.end() - 1] + 1) if match else None
+
+
+def plain_text(markdown: str) -> str:
+    """Remove bold and code signs and escapes, to show a quote the way a reader sees it."""
+    text = re.sub(r"\*\*|`", "", markdown)
+    return " ".join(re.sub(r"\\([^\w\s]|_)", r"\1", text).split())
 
 
 def _tidy(text: str) -> str:
