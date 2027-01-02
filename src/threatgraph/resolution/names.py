@@ -68,6 +68,8 @@ class NameResolver:
         alias = self.aliases.get((family, key), set())
         if len(exact) == 1:
             return [Link(next(iter(exact)), "exact", 1.0)]
+        for short in name_keys(name):  # "Lazarus APT group"
+            alias = alias | self.aliases.get((family, short), set())
         if found := exact | alias:
             return _links(found, "alias", 0.95)
         # The other names that the report itself gives. An LLM listed them, so trust them less.

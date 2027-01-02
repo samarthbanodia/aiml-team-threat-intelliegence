@@ -1,7 +1,7 @@
 import pytest
 from conftest import FakeLLM
 
-from threatgraph.retrieval.answer import NO_ANSWER, answer
+from threatgraph.retrieval.answer import NO_ANSWER, answer, sentences
 from threatgraph.retrieval.context import Context, Evidence, Retriever
 
 
@@ -40,16 +40,18 @@ def test_an_ambiguous_name_is_said(retriever):
 
 def test_attack_and_report_facts_are_joined(retriever):
     text = retriever.retrieve("Which groups use phishing?").as_prompt()
-    # APT29 comes from ATT&CK. APT28 comes from the report, under another name.
-    assert "threat actors that use it: 2 (1 seen in our reports). APT28 (G0007); APT29" in text
+    # APT29 comes from ATT&CK. The report adds APT28, but its technique is only a guess.
+    assert "Phishing (T1566): threat actors that use it: 1. APT29 (G0016)" in text
     assert "sent emails with a malicious attachment to ministries" in text
-    assert "a model matched this to ATT&CK" in text
+    assert "Possible ATT&CK match, guessed by a model: Phishing: Spearphishing Attachment" in text
 
 
 def test_things_in_common_are_counted(retriever):
-    first = retriever.retrieve("Which techniques do APT28 and APT29 share?").evidence[2]
-    assert "In common between APT28 and APT29" in first.text
-    assert "2. Obfuscated Files (T1027)" in first.text
+    context = retriever.retrieve("Which techniques do APT28 and APT29 share?")
+    first = context.evidence[0]
+    assert "APT28 and APT29 have 1 in common (techniques they all use)." in first.text
+    assert " Obfuscated Files (T1027)" in first.text
+    assert "APT29 (G0016): techniques it uses: 2." in [e.text for e in context.evidence]
 
 
 def test_background_is_marked_and_sources_have_links(retriever):
@@ -103,3 +105,19 @@ def test_a_replaced_id_is_explained(retriever):
     text = retriever.retrieve("What happened to T1193?").evidence[0].text
     assert "Spearphishing Attachment (T1566.001)" in text
     assert "replaced Old Attachment (T1193)" in text
+
+
+def test_a_citation_before_a_list_covers_the_list():
+    text = "These do it [G1]:\n- APT28\n- T1027\n\nThat is all."
+    warnings = answer(CONTEXT, FakeLLM(text)).warnings
+    assert len(warnings) == 2
+    assert "does not mention T1027" in warnings[0]
+    assert warnings[1] == "No citation: That is all."
+
+
+def test_list_numbers_and_abbreviations_do_not_end_a_sentence():
+    assert sentences("1. APT29 [F1]\n12. P.A.S. Webshell [F1]. It is new.") == [
+        "1. APT29 [F1]",
+        "12. P.A.S. Webshell [F1].",
+        "It is new.",
+    ]

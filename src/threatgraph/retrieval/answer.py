@@ -21,6 +21,10 @@ class Answer:
     found: bool = True
 
 
+# Not after the number of a list item ("1. APT29") or an abbreviation ("P.A.S. Webshell").
+_SENTENCE_END = r"(?<!^\d\.)(?<!^\d\d\.)(?<!\.[A-Z]\.)(?<=[.!?\]])\s+(?![\[(])(?=[A-Z*\d-])"
+
+
 def sentences(text: str) -> list[str]:
     """Split into sentences and bullets, keeping a citation with the sentence before it."""
     parts = []
@@ -28,7 +32,7 @@ def sentences(text: str) -> list[str]:
         line = line.strip()
         # Headings and lines that only introduce a list make no claim.
         if line and not line.startswith("#") and not (line.endswith(":") and "[" not in line):
-            parts += re.split(r"(?<=[.!?\]])\s+(?![\[(])(?=[A-Z*\d-])", line)
+            parts += re.split(_SENTENCE_END, line)
     return [p for p in parts if re.search(r"\w", _CITATION.sub("", p))]
 
 
@@ -46,12 +50,18 @@ def check(text: str, context: Context) -> Answer:
         return "".join(f"[{i}]" for i in good)
 
     text = _CITATION.sub(valid, text)
+    listed: list[str] = []  # the citation in "These groups use it [F1]:" covers the list below it
     for sentence in sentences(text):
         ids = [i for group in _CITATION.findall(sentence) for i in re.split(r"\W+", group)]
+        bullet = re.match(r"[-*\u2022]\s|\d+[.)]\s", sentence)
+        if not bullet:
+            listed = ids if _CITATION.sub("", sentence).rstrip(" .*").endswith(":") else []
+        elif not ids:
+            ids = listed
         if not ids:
             warnings.append(f"No citation: {sentence}")
             continue
-        support = " ".join(evidence[i].text for i in ids)
+        support = " ".join(evidence[i].text for i in ids) + context.question
         missing = [x for x in _ID.findall(_CITATION.sub("", sentence)) if x not in support]
         if missing:
             names = ", ".join(dict.fromkeys(missing))

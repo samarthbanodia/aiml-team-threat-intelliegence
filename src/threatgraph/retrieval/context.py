@@ -59,6 +59,17 @@ PLURALS = {
     "Vulnerability": "vulnerabilities",
     "Organization": "targets",
 }
+# For things in common: "techniques it uses" becomes "techniques they all use".
+MANY = {
+    "it is attributed": "they are all attributed",
+    "it belongs": "they all belong",
+    "it uses": "they all use",
+    "it exploits": "they all exploit",
+    "it targets": "they all target",
+    "it mitigates": "they all mitigate",
+    "it helps": "they all help",
+    " it": " all of them",
+}
 CHARS_PER_TOKEN = 3.5  # a careful estimate: IDs and hashes need more tokens than plain English
 
 
@@ -230,8 +241,9 @@ class Retriever:
         relations = {r for r, p in RELATION_HINTS.items() if re.search(p, question, re.I)}
         kinds = {k for k, p in TYPE_HINTS.items() if re.search(p, question, re.I)}
 
-        facts = [fact for group in named if (fact := self._profile(group))]
-        facts += self._facts(groups, statements, relations, kinds)
+        profiles = [fact for group in named if (fact := self._profile(group))]
+        shared, lists = self._facts(groups, statements, relations, kinds)
+        facts = shared + profiles + lists
         ranked = self._rank(question, groups, statements, relations, kinds)
         evidence = _fit(facts, "F", budget * 0.3)
         evidence += _fit([self._statement(*edge) for edge in ranked], "G", budget * 0.35)
@@ -257,7 +269,7 @@ class Retriever:
         title = f"MITRE ATT&CK {self.graph.graph['attack_version']}"
         return Evidence("", text.strip(), title, props.get("url"), nodes=[main])
 
-    def _facts(self, groups, statements, relations, kinds) -> list[Evidence]:
+    def _facts(self, groups, statements, relations, kinds) -> tuple[list[Evidence], list[Evidence]]:
         """Count and list neighbours in code, because language models count badly."""
         lists: dict[tuple, dict[str, set[str]]] = {}
         for (source, target, props), hop in statements:
@@ -269,7 +281,9 @@ class Retriever:
                         other = self.main(self.same(far))
                         kind = self.graph.nodes[other]["type"]
                         key = (number, props["type"], forward, kind)
-                        lists.setdefault(key, {}).setdefault(other, set()).add(props["origin"])
+                        lists.setdefault(key, {}).setdefault(other, set()).add(
+                            "guess" if self._guess(far) or self._guess(near) else props["origin"]
+                        )
 
         def relevant(key) -> bool:
             _, relation, _, kind = key
@@ -277,26 +291,34 @@ class Retriever:
                 return relation in relations or kind in kinds
             return relation in relations or kind in kinds or not (relations or kinds)
 
-        facts = []
+        common, facts = [], []
         shared: dict[tuple, list[set[str]]] = {}
         for key, others in lists.items():
-            shared.setdefault(key[1:], []).append(set(others))
+            shared.setdefault(key[1:], []).append({n for n, o in others.items() if o != {"guess"}})
         for key, sets in shared.items():
             both = set.intersection(*sets)
             if len(groups) > 1 and len(sets) == len(groups) and relevant((0, *key)):
                 names = " and ".join(self.label(g) for g in groups)
-                text = f"In common between {names} ({_describe(*key)}): {len(both)}."
-                facts.append(self._fact(text, both, groups[0]))
+                text = f"{names} have {len(both)} in common ({_describe(*key, many=True)})."
+                common.append(self._fact(text, both, groups[0]))
         for key in sorted(filter(relevant, lists), key=lambda k: (k[0], k[1:])):
             others = lists[key]
             number, relation, forward, kind = key
+            guesses = {n for n, origins in others.items() if origins == {"guess"}}
             reports = sum("report" in s for s in others.values())
-            text = (
-                f"{self.label(groups[number])}: {_describe(relation, forward, kind)}: "
-                f"{len(others)} ({reports} seen in our reports)."
-            )
-            facts.append(self._fact(text, set(others), groups[number]))
-        return facts
+            name = f"{self.label(groups[number])} ({self.main(groups[number])})"
+            text = f"{name}: {_describe(relation, forward, kind)}: {len(others) - len(guesses)}"
+            text += f", {reports} of them in our reports." if reports else "."
+            # Next to a list of things in common, the full lists only confuse a small model.
+            compared = len(groups) > 1 and len(shared[key[1:]]) == len(groups)
+            listed = set() if compared else set(others) - guesses
+            facts.append(self._fact(text, listed, groups[number]))
+        return common, facts
+
+    def _guess(self, node: str) -> bool:
+        """Say whether a model, and not the report, chose the ATT&CK technique for this node."""
+        edges = self.graph.out_edges(node, data=True)
+        return any(p["type"] == "MAPS_TO" and p["method"] == "llm" for _, _, p in edges)
 
     def _fact(self, text: str, others: set[str], group: set[str]) -> Evidence:
         names = [f"{self._title(n)} ({n.split('/')[-1]})" for n in sorted(others)]
@@ -345,12 +367,14 @@ class Retriever:
 
     def _statement(self, source: str, target: str, props: dict) -> Evidence:
         graph = self.graph
-        names = []
+        names, guess = [], ""
         for node in (source, target):
             main = self.main(self.same(node))
             name = self._title(node)
             official = graph.nodes[main]
-            if official["origin"] == "mitre":
+            if self._guess(node):
+                guess = f" (Possible ATT&CK match, guessed by a model: {self._title(main)}, {main})"
+            elif official["origin"] == "mitre":
                 same = name_key(name) == name_key(self._title(main))
                 name += f" ({main})" if same else f" ({main} {self._title(main)})"
             names.append(name)
@@ -367,9 +391,7 @@ class Retriever:
         report = graph.nodes[f"report:{props['report_id']}"]
         if props["background"]:
             text += " (background, not the main subject of the report)"
-        mapped = (p for _, _, p in graph.out_edges(target, data=True) if p["type"] == "MAPS_TO")
-        if any(p["method"] == "llm" for p in mapped):
-            text += " (a model matched this to ATT&CK, so check it)"
+        text += guess
         if props["implied"]:
             text += " (the name comes from the report's title, not from this sentence)"
         text += f" Report: {report['name']}"
@@ -431,7 +453,7 @@ class Retriever:
         return passages
 
 
-def _describe(relation: str, forward: bool, kind: str) -> str:
+def _describe(relation: str, forward: bool, kind: str, many: bool = False) -> str:
     words = {
         "USES": ("{k} it uses", "{k} that use it"),
         "EXPLOITS": ("{k} it exploits", "{k} that exploit it"),
@@ -441,7 +463,11 @@ def _describe(relation: str, forward: bool, kind: str) -> str:
         "DETECTS": ("{k} it helps detect", "{k} that help detect it"),
         "IN_TACTIC": ("{k} it belongs to", "{k} in it"),
     }
-    return words[relation][0 if forward else 1].format(k=PLURALS[kind])
+    text = words[relation][0 if forward else 1].format(k=PLURALS[kind])
+    if many:
+        for one, several in MANY.items():
+            text = text.replace(one, several)
+    return text
 
 
 def _fit(items: list[Evidence], prefix: str, room: float) -> list[Evidence]:

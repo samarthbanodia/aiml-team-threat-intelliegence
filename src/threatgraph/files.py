@@ -13,7 +13,9 @@ def name_key(name: str) -> str:
 
 def name_keys(name: str) -> set[str]:
     """Also allow the short form: reports write "Lazarus" for MITRE's "Lazarus Group"."""
-    short = re.sub(r"\s+(group|team|gang)$", "", name.strip(), flags=re.IGNORECASE)
+    short = re.sub(
+        r"(\s+(apt|hacking|threat|group|team|gang))+$", "", name.strip(), flags=re.IGNORECASE
+    )
     return {name_key(name)} | ({name_key(short)} if len(short) >= 5 else set())
 
 

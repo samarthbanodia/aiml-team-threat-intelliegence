@@ -11,6 +11,7 @@ from threatgraph.resolution.techniques import TechniqueMapper
         ("ThreatActor", "APT 28", "G0007", "exact"),
         ("ThreatActor", "FANCY-BEAR", "G0007", "alias"),
         ("ThreatActor", "Lazarus", "G0032", "alias"),
+        ("ThreatActor", "Lazarus APT group", "G0032", "alias"),
         ("Tool", "Zekapab", "S0251", "alias"),  # reports mix up tools and malware
         ("Malware", "Zebrocyy", "S0251", "fuzzy"),
     ],
