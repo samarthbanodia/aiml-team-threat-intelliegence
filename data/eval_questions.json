@@ -1,0 +1,120 @@
+[
+ {
+  "question": "What malware does Sandworm Team use?",
+  "facts": [
+   "NotPetya",
+   "BlackEnergy",
+   "Industroyer",
+   "Olympic Destroyer"
+  ],
+  "kind": "mitre",
+  "at_least": 3
+ },
+ {
+  "question": "Who is behind the SolarWinds Compromise?",
+  "facts": [
+   "APT29|G0016"
+  ],
+  "kind": "mitre"
+ },
+ {
+  "question": "Which tactics does T1078 belong to?",
+  "facts": [
+   "Initial Access",
+   "Persistence",
+   "Privilege Escalation",
+   "Stealth"
+  ],
+  "kind": "mitre"
+ },
+ {
+  "question": "What mitigations exist for T1566.001?",
+  "facts": [
+   "User Training",
+   "Network Intrusion Prevention",
+   "Antivirus/Antimalware"
+  ],
+  "kind": "mitre",
+  "at_least": 2
+ },
+ {
+  "question": "Which data components help detect T1059.001?",
+  "facts": [
+   "Module Load",
+   "Process Creation",
+   "Command Execution"
+  ],
+  "kind": "mitre",
+  "at_least": 2
+ },
+ {
+  "question": "Which campaigns used Industroyer?",
+  "facts": [
+   "2016 Ukraine Electric Power Attack|C0025"
+  ],
+  "kind": "mitre"
+ },
+ {
+  "question": "How many techniques do APT28 and APT29 have in common?",
+  "facts": [
+   "29"
+  ],
+  "kind": "count"
+ },
+ {
+  "question": "How many threat actors use both Cobalt Strike and Mimikatz?",
+  "facts": [
+   "18"
+  ],
+  "kind": "count"
+ },
+ {
+  "question": "Which MITRE technique replaced T1193?",
+  "facts": [
+   "T1566.001"
+  ],
+  "kind": "mitre"
+ },
+ {
+  "question": "Which downloaders did OilRig use that rely on cloud services?",
+  "facts": [
+   "SampleCheck5000|SC5k",
+   "OilCheck",
+   "ODAgent",
+   "OilBooster"
+  ],
+  "kind": "report",
+  "at_least": 3
+ },
+ {
+  "question": "Which group does Gen Digital link HttpTroy to?",
+  "facts": [
+   "Kimsuky"
+  ],
+  "kind": "report"
+ },
+ {
+  "question": "Which CVE did APT34 exploit in its attack on a Middle East government?",
+  "facts": [
+   "CVE-2017-11882"
+  ],
+  "kind": "report"
+ },
+ {
+  "question": "Which malware does Unit 42 connect to Stately Taurus activity in Southeast Asia?",
+  "facts": [
+   "Bookworm"
+  ],
+  "kind": "report"
+ },
+ {
+  "question": "What does APT999 use for persistence?",
+  "facts": [],
+  "kind": "unanswerable"
+ },
+ {
+  "question": "What is the capital of France?",
+  "facts": [],
+  "kind": "unanswerable"
+ }
+]

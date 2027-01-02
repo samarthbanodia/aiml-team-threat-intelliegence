@@ -16,40 +16,51 @@ This is a lighter, free/local-first evolution of the earlier [AI-For-Security](h
 - **Collaborative**: Shared schema, prompts, and decisions in the repo so humans and agents stay in sync.
 - **Explainable**: Prefer graph paths + citations over pure black-box RAG.
 
-## High-level Architecture
+## How it works
 
-1. **Data sources**
-   - MITRE ATT&CK STIX (seed graph)
-   - Unstructured threat reports (PDF/TXT)
-   - Optional: NVD/CVE, CISA KEV, OTX, abuse.ch feeds
-
-2. **Pipeline**
-   - Ingestion & chunking
-   - LLM entity/relation extraction
-   - Graph construction (Neo4j Community, FalkorDB, or NetworkX + Parquet)
-   - Community detection + hierarchical summaries (GraphRAG style)
-   - Hybrid retrieval (local subgraph + global community summaries)
-   - Question answering with citations
-
-3. **Outputs**
-   - Knowledge graph that can answer: "What techniques does this new APT use?", "How does this malware relate to known campaigns?", etc.
-
-## Quick Start (local)
-
-```bash
-# Install Ollama and pull models
-ollama pull qwen2.5:14b   # or larger / better JSON-capable model
-ollama pull nomic-embed-text
-
-# Python env
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-
-# (Optional) Neo4j via Docker
-# docker run -d --name neo4j -p 7474:7474 -p 7687:7687 -e NEO4J_AUTH=neo4j/password neo4j:5
+```
+MITRE ATT&CK ──────────────────────────────┐
+                                           ├─> graph.json ─> find evidence ─> answer with citations
+reports ─> chunks ─> LLM extraction ─> checks ┘
 ```
 
-See `docs/` for schema, prompts, and decisions.
+| Step | Command | Issue |
+|---|---|---|
+| Turn MITRE ATT&CK into nodes and edges | `threatgraph ingest-mitre` | #3 |
+| Read PDF, HTML and TXT reports (with OCR) into chunks | `threatgraph ingest-reports` | #4 |
+| Find entities and relationships with a local LLM | `threatgraph extract` | #6 |
+| Link names to ATT&CK and build the graph | `threatgraph build-graph` | #7, #8 |
+| Answer a question with citations | `threatgraph query "..."` | #9, #10 |
+| Do all of this for one new report | `threatgraph add-report file.pdf` | #16 |
+| Run the test questions | `threatgraph eval` | #11 |
+
+Three checks keep the answers honest:
+
+1. A statement from the LLM is kept only if its quote is in the report, word for word.
+2. The LLM picks an ATT&CK technique from a list. It cannot make up an ID.
+3. Citations in an answer are checked in code, and a sentence without one is pointed out.
+
+This is a simple form of GraphRAG: it starts at the entities in the question and walks the graph around them. Community detection and summaries are left for later (see [decisions](docs/decisions.md)).
+
+## Quick start
+
+```bash
+python -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+threatgraph ingest-mitre
+threatgraph build-graph --no-llm
+threatgraph query --show-context "What techniques do APT28 and APT29 have in common?"
+```
+
+This shows the evidence without any LLM. For written answers and your own reports, set up Ollama: [docs/setup.md](docs/setup.md).
+
+## Where things are
+
+- `src/threatgraph/`: `ingestion`, `extraction`, `resolution`, `graph`, `retrieval`, `eval`, and `cli.py`
+- `prompts/`: every prompt, as a text file
+- `data/reports.csv`: our reports with their links. The files themselves are not in git, because the vendors own them.
+- `data/output/`: everything the commands write. It is not in git and can always be rebuilt.
+- `docs/`: [setup](docs/setup.md), [schema](docs/schema.md), [decisions](docs/decisions.md), [test questions](docs/eval_questions.md)
 
 ## Collaboration
 
